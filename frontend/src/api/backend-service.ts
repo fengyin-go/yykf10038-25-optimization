@@ -85,3 +85,80 @@ export async function loadReportSummary(reportId: number): Promise<any> {
   if (!response.ok) throw new Error('报告汇总加载失败')
   return await response.json()
 }
+
+// --- 购置资金单兑付流程 API ---
+
+async function purchasePost(
+  entryId: number,
+  path: string,
+  body: Record<string, unknown> = {},
+): Promise<ActionResult> {
+  const response = await request(`/api/funding/${entryId}/purchase${path}`, {
+    method: 'POST',
+    body: JSON.stringify(body),
+  })
+  if (!response.ok) throw new Error('购置兑付请求失败')
+  return await response.json()
+}
+
+export function registerPurchaseEquipment(
+  entryId: number,
+  payload: { equipment_id: number; name: string; amount: number },
+): Promise<ActionResult> {
+  return purchasePost(entryId, '/equipments', payload)
+}
+
+export function submitPurchaseReturn(
+  entryId: number,
+  payload: { equipment_id: number; return_receipt_no: string; equipment_record_id?: number },
+): Promise<ActionResult> {
+  return purchasePost(entryId, '/returns', payload)
+}
+
+export function confirmPurchasePayment(entryId: number): Promise<ActionResult> {
+  return purchasePost(entryId, '/payments/confirm')
+}
+
+export function queryPurchasePayment(entryId: number, confirmNo: string): Promise<ActionResult> {
+  return request(`/api/funding/${entryId}/purchase/payments/${encodeURIComponent(confirmNo)}`).then((r) => r.json())
+}
+
+export function withdrawPurchasePayment(entryId: number, confirmNo: string): Promise<ActionResult> {
+  return purchasePost(entryId, '/payments/withdraw', { confirm_no: confirmNo })
+}
+
+export function resendPurchasePayment(entryId: number, voucherNo: string): Promise<ActionResult> {
+  return purchasePost(entryId, '/payments/resend', { withdraw_voucher_no: voucherNo })
+}
+
+export function registerPurchaseReceipt(
+  entryId: number,
+  payload: { confirm_no: string; receipt_no: string },
+): Promise<ActionResult> {
+  return purchasePost(entryId, '/payments/receipt', payload)
+}
+
+export function registerRefundReceivable(
+  entryId: number,
+  payload: { equipment_id: number; paid_receipt_no: string },
+): Promise<ActionResult> {
+  return purchasePost(entryId, '/refund-receivables', payload)
+}
+
+export function recoverRefundReceivable(entryId: number, equipmentId: number): Promise<ActionResult> {
+  return purchasePost(entryId, '/refund-receivables/recover', { equipment_id: equipmentId })
+}
+
+export function monthEndReconcile(entryId: number): Promise<ActionResult> {
+  return purchasePost(entryId, '/reconcile')
+}
+
+export function closePurchaseSettlement(entryId: number): Promise<ActionResult> {
+  return purchasePost(entryId, '/close')
+}
+
+export async function getPurchaseSettlement(entryId: number): Promise<ActionResult> {
+  const response = await request(`/api/funding/${entryId}/purchase/settlement`)
+  if (!response.ok) throw new Error('原结算读取失败')
+  return await response.json()
+}

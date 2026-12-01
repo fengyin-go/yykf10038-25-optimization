@@ -47,11 +47,14 @@
       </thead>
       <tbody>
         <tr v-for="row in rows" :key="String(row.id)" :data-testid="`row-${row.id}`" :data-status="String(row.status)">
-          <td v-for="column in meta.fields" :key="column">{{ row[column] ?? '—' }}</td>
+          <td v-for="column in meta.fields" :key="column">
+            {{ row[column] ?? '—' }}
+            <span v-if="column === '装备状态' && row.physical_returned" class="tag tag-warn">已实物退回·不可配备</span>
+          </td>
           <td>{{ row.status }}</td>
           <td class="row-actions">
             <button
-              v-for="action in meta.actions"
+              v-for="action in availableActions(row)"
               :key="action"
               class="link"
               type="button"
@@ -60,6 +63,20 @@
             >
               {{ action }}
             </button>
+            <button
+              v-if="meta.key === 'funding'"
+              class="link"
+              type="button"
+              :data-testid="`toggle-purchase-${row.id}`"
+              @click="togglePurchase(row)"
+            >
+              {{ expandedPurchaseId === row.id ? '收起兑付结算' : '购置兑付结算' }}
+            </button>
+          </td>
+        </tr>
+        <tr v-if="meta.key === 'funding' && expandedRow">
+          <td :colspan="meta.fields.length + 2" class="purchase-cell">
+            <PurchasePanel :row="expandedRow" @changed="reload" />
           </td>
         </tr>
         <tr v-if="!rows.length">
@@ -103,6 +120,7 @@ import {
   moduleMeta,
   runAction as applyAction,
 } from '@/api/backend-service'
+import PurchasePanel from '@/views/PurchasePanel.vue'
 import type { EntryRow } from '@/data/types'
 
 const props = defineProps<{ moduleKey: string }>()
@@ -115,6 +133,24 @@ const filterFields = meta.fields.slice(0, 3)
 const showCreate = ref(false)
 const creating = ref(false)
 const createValues = ref<Record<string, string>>({})
+const expandedPurchaseId = ref<number | null>(null)
+
+const expandedRow = computed(() =>
+  rows.value.find((row) => Number(row.id) === expandedPurchaseId.value) ?? null,
+)
+
+function togglePurchase(row: EntryRow) {
+  expandedPurchaseId.value =
+    expandedPurchaseId.value === Number(row.id) ? null : Number(row.id)
+}
+
+function availableActions(row: EntryRow): string[] {
+  // 已实物退回库房的装备，前端同样不提供「审批配备」入口
+  if (props.moduleKey === 'equipment' && row.physical_returned) {
+    return meta.actions.filter((action) => action !== '审批配备')
+  }
+  return meta.actions
+}
 const stats = computed(() => [
   { label: meta.metrics[0], value: total.value },
   { label: meta.metrics[1], value: rows.value.filter((row) => row.status === meta.statuses[1]).length },
